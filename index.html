@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SCI IdeaBox | 灵感盒子</title>
+    <style>
+        :root {
+            --primary: #4a148c; /* 紫色，代表智慧与灵感 */
+            --bg: #f3e5f5;
+            --card-bg: #ffffff;
+            --gold: #ffc107;   /* 星星颜色 */
+            --text: #333;
+            --tag-bg: #e1bee7;
+            --tag-text: #4a148c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+
+        /* 顶部 */
+        .header {
+            margin-bottom: 20px;
+        }
+        h1 { margin: 0; font-size: 24px; font-weight: 800; color: var(--primary); }
+        .subtitle { font-size: 13px; color: #666; margin-top: 5px; }
+
+        /* 卡片样式 */
+        .idea-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 15px rgba(74, 20, 140, 0.08);
+            position: relative;
+            border-left: 5px solid transparent;
+            transition: transform 0.2s;
+        }
+        .idea-card:active { transform: scale(0.99); }
+        
+        /* 5星高亮边框 */
+        .idea-card.priority-high { border-left-color: var(--gold); }
+        .idea-card.priority-mid { border-left-color: var(--primary); }
+        .idea-card.priority-low { border-left-color: #ccc; }
+
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .idea-title { font-size: 17px; font-weight: bold; line-height: 1.4; flex: 1; margin-right: 10px; }
+        .status-badge { 
+            font-size: 11px; padding: 4px 8px; border-radius: 12px; 
+            background: #eee; color: #555; white-space: nowrap; font-weight: 600;
+        }
+        /* 状态颜色 */
+        .status-doing { background: #e3f2fd; color: #1565c0; } /* 实验中 */
+        .status-writing { background: #fff3e0; color: #e65100; } /* 撰写中 */
+        .status-done { background: #e8f5e9; color: #2e7d32; } /* 已发表 */
+
+        .stars-display { color: var(--gold); letter-spacing: 2px; font-size: 14px; margin-bottom: 10px; }
+        
+        .resource-section {
+            background: #fafafa;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #555;
+            margin-top: 10px;
+            border: 1px dashed #ddd;
+        }
+        .resource-label { font-weight: bold; color: var(--primary); font-size: 11px; text-transform: uppercase; }
+
+        .timestamp { font-size: 11px; color: #999; margin-top: 12px; text-align: right; }
+
+        /* FAB & Modal */
+        .fab {
+            position: fixed; bottom: 30px; right: 20px;
+            width: 60px; height: 60px;
+            background: var(--primary); color: white;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 30px;
+            box-shadow: 0 4px 20px rgba(74, 20, 140, 0.4);
+            cursor: pointer; z-index: 100;
+        }
+
+        .modal {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 200;
+            align-items: flex-end;
+        }
+        .modal-content {
+            background: white; width: 100%; padding: 25px;
+            border-radius: 20px 20px 0 0; box-sizing: border-box;
+            max-height: 90vh; overflow-y: auto;
+        }
+
+        .form-group { margin-bottom: 18px; }
+        .form-label { display: block; font-size: 13px; font-weight: 600; color: #666; margin-bottom: 8px; }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; box-sizing: border-box; }
+        textarea.form-input { min-height: 80px; resize: none; font-family: inherit; }
+
+        /* 评星交互 */
+        .star-rating { display: flex; gap: 10px; font-size: 24px; color: #ddd; cursor: pointer; }
+        .star-rating .star.active { color: var(--gold); transform: scale(1.1); }
+        
+        .btn-submit { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; }
+        
+        .action-bar { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+        .btn-mini { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #eee; background: white; color: #666; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>SCI IdeaBox</h1>
+    <div class="subtitle">博士期间灵感孵化库 (按可行性排序)</div>
+</div>
+
+<div id="idea-list">
+    </div>
+
+<div class="fab" onclick="openModal()">+</div>
+
+<div class="modal" id="idea-modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0; color:var(--primary)">捕捉灵感</h3>
+        <input type="hidden" id="edit-id">
+
+        <div class="form-group">
+            <label class="form-label">核心想法 (Hypothesis/Topic)</label>
+            <input type="text" id="in-title" class="form-input" placeholder="例如: 深度学习预测 CRC 淋巴结转移">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">可行性分析 (Feasibility)</label>
+            <div class="star-rating" id="star-input">
+                <span class="star" onclick="setStars(1)">★</span>
+                <span class="star" onclick="setStars(2)">★</span>
+                <span class="star" onclick="setStars(3)">★</span>
+                <span class="star" onclick="setStars(4)">★</span>
+                <span class="star" onclick="setStars(5)">★</span>
+            </div>
+            <div style="font-size:12px; color:#999; margin-top:5px;">5星代表数据现成、技术成熟、创新性强</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">所需资源 (Resources needed)</label>
+            <textarea id="in-resources" class="form-input" placeholder="例如: 需要找放射科王主任拷 CT 图像；需要学习 Python PyRadiomics 库..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">目前状态 (Status)</label>
+            <select id="in-status" class="form-input">
+                <option value="idea">💡 仅是灵感 (Idea)</option>
+                <option value="doing">🧪 实验/分析中 (Doing)</option>
+                <option value="writing">📝 撰写投稿中 (Writing)</option>
+                <option value="done">🏆 已发表 (Published)</option>
+            </select>
+        </div>
+
+        <button class="btn-submit" onclick="saveIdea()">存入盒子</button>
+        <div style="text-align:center; margin-top:15px; color:#999;" onclick="closeModal()">取消</div>
+    </div>
+</div>
+
+<script>
+    // --- Data ---
+    let ideas = JSON.parse(localStorage.getItem('sciIdeas')) || [];
+    let currentStars = 0;
+
+    window.onload = function() {
+        renderList();
+    };
+
+    // --- Logic ---
+    function setStars(n) {
+        currentStars = n;
+        const stars = document.querySelectorAll('#star-input .star');
+        stars.forEach((s, index) => {
+            if (index < n) s.classList.add('active');
+            else s.classList.remove('active');
+        });
+    }
+
+    function saveIdea() {
+        const title = document.getElementById('in-title').value.trim();
+        const resources = document.getElementById('in-resources').value.trim();
+        const status = document.getElementById('in-status').value;
+        const id = document.getElementById('edit-id').value;
+
+        if (!title) { alert("想法不能为空"); return; }
+        if (currentStars === 0) { alert("请评估可行性 (打星)"); return; }
+
+        if (id) {
+            // Edit
+            const index = ideas.findIndex(i => i.id == id);
+            if (index > -1) {
+                ideas[index].title = title;
+                ideas[index].resources = resources;
+                ideas[index].status = status;
+                ideas[index].stars = currentStars;
+                ideas[index].updated = new Date().toLocaleDateString();
+            }
+        } else {
+            // New
+            const newIdea = {
+                id: Date.now(),
+                title, resources, status, stars: currentStars,
+                created: new Date().toLocaleDateString()
+            };
+            ideas.push(newIdea);
+        }
+
+        localStorage.setItem('sciIdeas', JSON.stringify(ideas));
+        closeModal();
+        renderList();
+    }
+
+    function deleteIdea(id) {
+        if(confirm("确定放弃这个灵感吗？")) {
+            ideas = ideas.filter(i => i.id !== id);
+            localStorage.setItem('sciIdeas', JSON.stringify(ideas));
+            renderList();
+        }
+    }
+
+    function renderList() {
+        const container = document.getElementById('idea-list');
+        container.innerHTML = '';
+
+        if (ideas.length === 0) {
+            container.innerHTML = '<div style="text-align:center; color:#999; margin-top:50px;">暂无灵感<br>点击 + 号记录第一个 Idea</div>';
+            return;
+        }
+
+        // --- 核心排序逻辑 ---
+        // 1. 状态权重：Doing > Idea > Writing > Done (让未完成的排前面)
+        // 2. 星级权重：5星 > 1星
+        ideas.sort((a, b) => {
+            // 简单的状态分组：未完成的在前
+            const isDoneA = a.status === 'done' ? 1 : 0;
+            const isDoneB = b.status === 'done' ? 1 : 0;
+            if (isDoneA !== isDoneB) return isDoneA - isDoneB;
+
+            // 如果状态都是未完成，按星星降序排 (5星在最前)
+            return b.stars - a.stars;
+        });
+
+        ideas.forEach(item => {
+            // 生成星星字符串
+            let starStr = '★'.repeat(item.stars) + '☆'.repeat(5 - item.stars);
+            
+            // 状态标签
+            let statusClass = '';
+            let statusText = '💡 灵感';
+            if(item.status === 'doing') { statusClass = 'status-doing'; statusText = '🧪 实验中'; }
+            else if(item.status === 'writing') { statusClass = 'status-writing'; statusText = '📝 撰写中'; }
+            else if(item.status === 'done') { statusClass = 'status-done'; statusText = '🏆 已发表'; }
+
+            // 优先级边框类
+            let priorityClass = 'priority-low';
+            if(item.stars === 5) priorityClass = 'priority-high';
+            else if(item.stars >= 3) priorityClass = 'priority-mid';
+
+            const card = document.createElement('div');
+            card.className = `idea-card ${priorityClass}`;
+            card.innerHTML = `
+                <div class="card-top">
+                    <div class="idea-title">${item.title}</div>
+                    <span class="status-badge ${statusClass}">${statusText}</span>
+                </div>
+                
+                <div class="stars-display">${starStr}</div>
+                
+                ${item.resources ? `
+                <div class="resource-section">
+                    <div class="resource-label">REQUIRED RESOURCES</div>
+                    ${item.resources}
+                </div>` : ''}
+
+                <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                    <div class="timestamp">创建于: ${item.created}</div>
+                    <div class="action-bar">
+                        <button class="btn-mini" onclick="loadForEdit(${item.id})">编辑</button>
+                        <button class="btn-mini" onclick="deleteIdea(${item.id})" style="color:#d32f2f">删除</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // --- UI Helpers ---
+    function openModal() {
+        // Clear form
+        document.getElementById('edit-id').value = '';
+        document.getElementById('in-title').value = '';
+        document.getElementById('in-resources').value = '';
+        document.getElementById('in-status').value = 'idea';
+        setStars(0);
+        
+        document.getElementById('idea-modal').style.display = 'flex';
+    }
+
+    function loadForEdit(id) {
+        const item = ideas.find(i => i.id === id);
+        if(item) {
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('in-title').value = item.title;
+            document.getElementById('in-resources').value = item.resources;
+            document.getElementById('in-status').value = item.status;
+            setStars(item.stars);
+            document.getElementById('idea-modal').style.display = 'flex';
+        }
+    }
+
+    function closeModal() { document.getElementById('idea-modal').style.display = 'none'; }
+</script>
+
+</body>
+</html>
